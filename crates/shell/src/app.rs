@@ -124,6 +124,7 @@ pub struct Services {
     pub audio: Sender<audio::Cmd>,
     pub media: Sender<media::Cmd>,
     pub aeri: Sender<os::aeri::Cmd>,
+    pub discord: Sender<os::discord::Cmd>,
     pub net: Sender<net::Cmd>,
     /// While something needs them.
     pub notes: Option<Sender<notify::Cmd>>,
@@ -268,6 +269,7 @@ impl App {
             audio: audio::start(link.post(Msg::Sound)),
             media: media::start(link.post(Msg::Track), link.post(Msg::Players)),
             aeri: os::aeri::start(link.post(Msg::Aeri)),
+            discord: os::discord::start(link.post(Msg::Discord), st.cfg.feeds.discord_client_id.clone(), st.cfg.feeds.discord_client_secret.clone()),
             net: net::start(link.post(Msg::Net)),
             notes: st.cfg.reads_notifications().then(|| notify::start(link.post(Msg::Notes))),
             light: power::brightness(link.post(Msg::Screens)),
@@ -495,14 +497,15 @@ impl App {
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
-        let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
+        let bg = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Quick(Quick::Background));
+        let stats = bg || widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
             self.after(
                 Tick::Stats,
                 if self.st.cpu.len() < 2 {
                     250
-                } else if widget.is_some() {
+                } else if widget.is_some() || bg {
                     1000
                 } else {
                     2000
@@ -565,16 +568,22 @@ impl App {
                     Some(What::Widget(i)) => Some(*i),
                     _ => None,
                 };
+                let bg = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Quick(Quick::Background));
                 let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
                 let disk_bar = bar && self.st.cfg.bar.order.contains(&Island::Disk);
                 let ask = StatsAsk {
                     disks: widget == Some(Island::Disk) || disk_bar,
                     disk_activity: widget == Some(Island::Disk) || disk_bar && self.st.cfg.bar.disk == DiskShows::Activity,
-                    top: match widget {
-                        Some(Island::Memory) => Some(true),
-                        Some(Island::Cpu) => Some(false),
-                        _ => None,
+                    top: if bg {
+                        Some(true)
+                    } else {
+                        match widget {
+                            Some(Island::Memory) => Some(true),
+                            Some(Island::Cpu) => Some(false),
+                            _ => None,
+                        }
                     },
+                    limit: if bg { 64 } else { 6 },
                 };
                 let _ = self.to.stats.send(ask);
             }
@@ -928,6 +937,33 @@ impl App {
                 st.aeri = s;
                 self.dirty |= topic::MEDIA;
             }
+            Msg::Discord(mut s) => {
+                if !s.authed && s.udp_call && st.discord.udp_call {
+                    s.mute = st.discord.mute;
+                    s.deaf = st.discord.deaf;
+                }
+                let was_active = st.discord_active();
+                for m in &s.members {
+                    if let (Some(key), Some(url)) = (m.avatar_key(), m.avatar_url()) {
+                        if !st.discord_avatars.contains_key(&key) {
+                            st.discord_avatars.insert(key.clone(), None);
+                            jobs::discord_avatar(&self.link, key, url);
+                        }
+                    }
+                }
+                st.discord = s;
+                let now_active = st.discord_active();
+                if !was_active && now_active {
+                    st.discord_call_since = Some(Instant::now());
+                } else if was_active && !now_active {
+                    st.discord_call_since = None;
+                }
+                self.dirty |= topic::PILL | topic::VIEW;
+            }
+            Msg::DiscordAvatar(key, px) => {
+                st.discord_avatars.insert(key, px.map(|p| Bitmap::new(p.w, p.h, p.bgra)));
+                self.dirty |= topic::PILL | topic::VIEW;
+            }
             Msg::Track(t) => {
                 let new = t.as_ref().and_then(|t| t.cover.clone());
                 match new {
@@ -982,7 +1018,16 @@ impl App {
                 }
             }
             Msg::InUse(v) => {
+                let was_discord = st.discord_mic_active();
                 st.in_use = v;
+                let now_discord = st.discord_mic_active();
+                if was_discord != now_discord {
+                    if !now_discord && !st.discord.authed {
+                        st.discord.mute = false;
+                        st.discord.deaf = false;
+                    }
+                    self.dirty |= topic::PILL | topic::VIEW;
+                }
                 self.dirty |= topic::PRIVACY;
             }
             Msg::Notes(e) => self.notes(e),
@@ -1021,6 +1066,11 @@ impl App {
                     st.top = t;
                 }
                 self.dirty |= topic::STATS;
+            }
+            Msg::RamCleaned(freed) => {
+                let detail = if freed > 0 { tr("{} freed").replace("{}", &crate::ui::bytes(freed)) } else { tr("Memory is already clean").to_string() };
+                self.say(tr("RAM cleaned"), &detail);
+                self.later(Tick::Stats, 0);
             }
             Msg::Copied(c) => self.copied(c),
             Msg::Dragged => self.drag_on(),
@@ -1726,6 +1776,10 @@ impl App {
                     Quick::Main => {
                         let _ = self.to.net.send(net::Cmd::Refresh);
                     }
+                    Quick::Background => {
+                        self.st.top.clear();
+                        self.later(Tick::Stats, 0);
+                    }
                     _ => {}
                 }
             }
@@ -1742,7 +1796,13 @@ impl App {
             }
             What::Settings(_) => {
                 let c = &self.st.cfg;
-                for (f, t) in [(Field::Name, &c.general.name), (Field::Font, &c.look.font), (Field::Github, &c.feeds.github)] {
+                for (f, t) in [
+                    (Field::Name, &c.general.name),
+                    (Field::Font, &c.look.font),
+                    (Field::Github, &c.feeds.github),
+                    (Field::DiscordId, &c.feeds.discord_client_id),
+                    (Field::DiscordSecret, &c.feeds.discord_client_secret),
+                ] {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.st.autostart = crate::install::autostart();

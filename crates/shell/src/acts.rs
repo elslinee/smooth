@@ -124,6 +124,14 @@ impl App {
                     self.say(tr("Windows did not allow it"), "");
                 }
             }
+            Act::EndExe(exe) => {
+                if !smooth_platform::stats::end_exe(&exe) {
+                    self.say(tr("Windows did not allow it"), &self.st.app_name(&exe));
+                } else {
+                    self.after(Tick::Stats, 250);
+                }
+            }
+            Act::CleanRam => jobs::clean_ram(&self.link),
             Act::Window(h) => {
                 self.close(false);
                 wins::activate(h);
@@ -169,6 +177,46 @@ impl App {
                     self.st.aeri.liked = !self.st.aeri.liked;
                     self.dirty |= topic::MEDIA;
                     let _ = self.to.aeri.send(smooth_platform::aeri::Cmd::Like);
+                }
+            }
+            Act::Discord(c) => {
+                if self.st.discord.authed {
+                    match &c {
+                        smooth_platform::discord::Cmd::ToggleMute => {
+                            self.st.discord.mute = !self.st.discord.mute;
+                            self.dirty |= topic::PILL | topic::VIEW;
+                        }
+                        smooth_platform::discord::Cmd::ToggleDeafen => {
+                            self.st.discord.deaf = !self.st.discord.deaf;
+                            self.dirty |= topic::PILL | topic::VIEW;
+                        }
+                        _ => {}
+                    }
+                    let _ = self.to.discord.send(c);
+                } else if self.st.discord_active() {
+                    match c {
+                        smooth_platform::discord::Cmd::ToggleMute => {
+                            self.st.discord.mute = !self.st.discord.mute;
+                            self.dirty |= topic::PILL | topic::VIEW;
+                            smooth_platform::keys::ctrl_shift(b'M');
+                        }
+                        smooth_platform::discord::Cmd::ToggleDeafen => {
+                            self.st.discord.deaf = !self.st.discord.deaf;
+                            self.dirty |= topic::PILL | topic::VIEW;
+                            smooth_platform::keys::ctrl_shift(b'D');
+                        }
+                        smooth_platform::discord::Cmd::Disconnect => {
+                            if let Some(hwnd) = self.st.wins.iter().find(|w| w.exe.to_ascii_lowercase().contains("discord")).map(|w| w.hwnd) {
+                                self.close(false);
+                                wins::activate(hwnd);
+                            }
+                        }
+                        smooth_platform::discord::Cmd::Configure { .. } => {
+                            let _ = self.to.discord.send(c);
+                        }
+                    }
+                } else {
+                    let _ = self.to.discord.send(c);
                 }
             }
             Act::Timer(s) => self.timer(s, false),
@@ -629,7 +677,7 @@ impl App {
                     self.say(tr("There is no such file"), &from);
                 }
             }
-            Field::Name | Field::Font | Field::Github => self.set_field(None),
+            Field::Name | Field::Font | Field::Github | Field::DiscordId | Field::DiscordSecret => self.set_field(None),
         }
     }
     /// Fields that hold a setting take effect when they are left.
@@ -643,6 +691,20 @@ impl App {
                 // A pasted address of the profile is fine too.
                 let name = t.trim_end_matches('/').rsplit(['/', '@']).next().unwrap_or("").to_string();
                 self.set(|c| c.feeds.github = name)
+            }
+            Field::DiscordId => {
+                self.set(|c| c.feeds.discord_client_id = t);
+                let _ = self
+                    .to
+                    .discord
+                    .send(smooth_platform::discord::Cmd::Configure { client_id: self.st.cfg.feeds.discord_client_id.clone(), client_secret: self.st.cfg.feeds.discord_client_secret.clone() });
+            }
+            Field::DiscordSecret => {
+                self.set(|c| c.feeds.discord_client_secret = t);
+                let _ = self
+                    .to
+                    .discord
+                    .send(smooth_platform::discord::Cmd::Configure { client_id: self.st.cfg.feeds.discord_client_id.clone(), client_secret: self.st.cfg.feeds.discord_client_secret.clone() });
             }
             _ => {}
         }

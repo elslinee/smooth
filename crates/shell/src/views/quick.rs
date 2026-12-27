@@ -15,6 +15,10 @@ fn tray(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| i.available()).map(|(i, _)| i).collect()
 }
 
+fn background(st: &State) -> Vec<&smooth_platform::stats::Process> {
+    st.top.iter().filter(|p| smooth_platform::stats::is_background_exe(&p.exe) && !st.wins.iter().any(|w| w.exe.eq_ignore_ascii_case(&p.exe))).collect()
+}
+
 fn tray_label(st: &State, i: usize) -> String {
     let tip = &st.tray[i].tip;
     if tip.is_empty() {
@@ -59,6 +63,7 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
         }
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Tray => (PAD * 2.0 + 48.0 + tray(st).len().max(1) as f32 * 46.0).min(500.0),
+        Quick::Background => (PAD * 2.0 + 48.0 + 46.0 + background(st).len().max(3) as f32 * 46.0).min(520.0),
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)).min(620.0),
         Quick::Power => PAD * 2.0 + 48.0 + if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 } + 28.0 + st.plans.len() as f32 * 42.0 + 44.0,
     };
@@ -75,6 +80,19 @@ pub fn draw(ui: &mut Ui, q: Quick) {
             let n = tray(ui.st).len();
             if n == 0 {
                 ui.center(tr("No tray icons"), a, 13.0, 400, ui.c.dim);
+            } else {
+                ui.out.body = Some((a, n as f32 * 46.0));
+            }
+        }
+        Quick::Background => {
+            let mut a = a;
+            head(ui, &mut a, tr("Background apps"), None);
+            let foot = a.cut_bottom(36.0);
+            a.cut_bottom(10.0);
+            ui.button(foot, Some(g::MEMORY), tr("Clean RAM"), Kind::Normal, Act::CleanRam);
+            let n = background(ui.st).len();
+            if n == 0 {
+                ui.empty(a, g::APPS, tr("No background apps"), "");
             } else {
                 ui.out.body = Some((a, n as f32 * 46.0));
             }
@@ -230,6 +248,7 @@ fn main(ui: &mut Ui, mut a: Rect) {
     ui.icon_button(foot.cut_right(36.0), g::POWER, tr("Power"), Act::Open(What::Menu(Menu::Power)));
     ui.icon_button(foot.cut_right(36.0), g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General)));
     ui.icon_button(foot.cut_right(36.0), g::LOCK, tr("Lock"), Act::Session(Session::Lock));
+    ui.icon_button(foot.cut_right(36.0), g::APPS, tr("Background apps"), Act::Open(What::Quick(Quick::Background)));
     if let Some(b) = &st.battery {
         ui.p.icon(battery_glyph(b), foot.cut_left(24.0), 18.0, c.text);
         foot.cut_left(6.0);
@@ -379,6 +398,21 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 row.cut_left(10.0);
                 row.cut_right(54.0);
                 ui.text(&label, row, 13.0, 500, c.text);
+            }
+        }
+        Quick::Background => {
+            for p in background(st) {
+                let r = a.cut_top(46.0).inset(0.0, 2.0);
+                ui.p.fill(r, 13.0, c.card);
+                let mut row = r.inset(10.0, 0.0);
+                ui.picture(&IconRef::App(p.exe.clone()), row.cut_left(26.0).center(22.0, 22.0));
+                row.cut_left(10.0);
+                let stop = row.cut_right(30.0).center(28.0, 28.0);
+                ui.icon_button(stop, g::CLOSE, tr("End task"), Act::EndExe(p.exe.clone()));
+                row.cut_right(4.0);
+                ui.right(&bytes(p.memory), row.cut_right(66.0), 12.0, 600, c.dim);
+                row.cut_right(6.0);
+                ui.text(&st.app_name(&p.exe), row, 13.0, 500, c.text);
             }
         }
         Quick::Wifi => {

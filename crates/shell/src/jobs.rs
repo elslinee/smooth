@@ -26,6 +26,8 @@ pub enum Msg {
     Track(Option<os::media::Track>),
     Players(Vec<os::media::Player>),
     Aeri(os::aeri::Status),
+    Discord(os::discord::Status),
+    DiscordAvatar(String, Option<Pixels>),
     Levels([f32; os::audio::BANDS]),
     Sound(os::audio::Sound),
     Net(os::net::Net),
@@ -36,6 +38,7 @@ pub enum Msg {
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
+    RamCleaned(u64),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -200,6 +203,7 @@ pub struct StatsAsk {
     pub disks: bool,
     pub disk_activity: bool,
     pub top: Option<bool>,
+    pub limit: usize,
 }
 
 /// Measures the computer when asked: `Some(true)` also lists what takes the most memory, `Some(false)` processor.
@@ -214,7 +218,7 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
             }
             let now = s.sample(ask.disks, ask.disk_activity);
             let list = match ask.top {
-                Some(m) => Some(s.top(6, m)),
+                Some(m) => Some(s.top(ask.limit.max(6), m)),
                 None => {
                     s.clear_top();
                     None
@@ -224,6 +228,21 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
         }
     });
     tx
+}
+
+pub fn clean_ram(link: &Link) {
+    let link = link.clone();
+    thread("clean-ram", move || {
+        link.send(Msg::RamCleaned(os::stats::clean_ram()));
+    });
+}
+
+pub fn discord_avatar(link: &Link, key: String, url: String) {
+    let link = link.clone();
+    thread("discord-avatar", move || {
+        let px = os::web::fetch(&url, 512 << 10, |_| {}).ok().and_then(|b| os::image::decode(&b, 128).ok());
+        link.send(Msg::DiscordAvatar(key, px));
+    });
 }
 
 static APPS: AtomicU64 = AtomicU64::new(0);

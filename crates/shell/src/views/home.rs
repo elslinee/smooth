@@ -38,9 +38,21 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
+fn discord_height(st: &State) -> f32 {
+    if !st.discord_active() {
+        return 0.0;
+    }
+    let rows = st.discord.members.len().min(5) as f32;
+    52.0 + if rows > 0.0 { 6.0 + rows * 26.0 } else { 0.0 }
+}
+
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let h = &st.cfg.home;
     let mut y = PAD + 50.0 + 12.0;
+    let dh = discord_height(st);
+    if dh > 0.0 {
+        y += dh + 10.0;
+    }
     if h.media && st.track.is_some() {
         y += 116.0 + 10.0;
     }
@@ -82,6 +94,11 @@ pub fn draw(ui: &mut Ui) {
         ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 14.0, head.w, 26.0), 19.0, 600, c.text);
     }
 
+    let dh = discord_height(st);
+    if dh > 0.0 {
+        discord_card(ui, a.cut_top(dh));
+        a.cut_top(10.0);
+    }
     if h.media && st.track.is_some() {
         media(ui, a.cut_top(116.0));
         a.cut_top(10.0);
@@ -143,6 +160,85 @@ fn player_target(st: &State, source: &str) -> Option<Act> {
     let apps: Vec<(&str, &str)> = st.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
     let idx = smooth_core::tasks::match_app(source, source, &apps)?;
     Some(Act::Launch(st.apps[idx].id.clone()))
+}
+
+fn discord_card(ui: &mut Ui, r: Rect) {
+    use smooth_platform::discord::Cmd;
+    let (st, c) = (ui.st, ui.c);
+    let d = &st.discord;
+    let tint = if d.deaf || d.mute { c.bad } else { c.good };
+    ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.20)), (1.0, tint.alpha(0.06))], true);
+    let mut a = r.inset(12.0, 10.0);
+    let mut top = a.cut_top(32.0);
+    if d.authed {
+        let hang = top.cut_right(30.0).center(28.0, 28.0);
+        ui.p.fill(hang, 8.0, c.bad.alpha(0.20));
+        ui.p.icon(g::HANG_UP, hang, 14.0, c.bad);
+        ui.spot(hang, tr("Disconnect"), 8.0, Act::Discord(Cmd::Disconnect));
+        top.cut_right(4.0);
+    }
+    let deaf = top.cut_right(30.0).center(28.0, 28.0);
+    if d.deaf {
+        ui.p.fill(deaf, 8.0, c.bad.alpha(0.22));
+        ui.p.icon(g::HEADSET_OFF, deaf, 14.0, c.bad);
+        ui.spot(deaf, tr("Undeafen"), 8.0, Act::Discord(Cmd::ToggleDeafen));
+    } else {
+        ui.icon_button(deaf, g::HEADPHONES, tr("Deafen"), Act::Discord(Cmd::ToggleDeafen));
+    }
+    top.cut_right(4.0);
+    let mute = top.cut_right(30.0).center(28.0, 28.0);
+    if d.mute {
+        ui.p.fill(mute, 8.0, c.bad.alpha(0.22));
+        ui.p.icon(g::MIC_OFF, mute, 14.0, c.bad);
+        ui.spot(mute, tr("Unmute"), 8.0, Act::Discord(Cmd::ToggleMute));
+    } else {
+        ui.icon_button(mute, g::MIC, tr("Mute"), Act::Discord(Cmd::ToggleMute));
+    }
+    let app_id = st.discord_app_id();
+    let icon = top.cut_left(28.0).center(24.0, 24.0);
+    if let Some(id) = &app_id {
+        ui.picture(&IconRef::App(id.clone()), icon);
+        ui.p.circle(icon.right() - 1.5, icon.bottom() - 1.5, 4.5, c.card);
+        ui.p.circle(icon.right() - 1.5, icon.bottom() - 1.5, 3.2, tint);
+    } else {
+        ui.p.circle(icon.cx(), icon.cy(), 4.0, tint);
+    }
+    top.cut_left(6.0);
+    if let Some(elapsed) = st.discord_call_time() {
+        let tw = ui.p.measure(&elapsed, 11.5, 400) + 8.0;
+        ui.right(&elapsed, top.cut_right(tw), 11.5, 400, c.dim);
+        top.cut_right(6.0);
+    }
+    if let Some(id) = &app_id {
+        let s = ui.spot(rect(icon.x, top.y, icon.w + 6.0 + top.w, top.h), tr("Open"), 8.0, Act::App(id.clone()));
+        s.detail = st.discord_title();
+    }
+    ui.text(&st.discord_title(), top, 14.0, 600, c.text);
+    if !d.members.is_empty() {
+        a.cut_top(6.0);
+        for m in d.members.iter().take(5) {
+            let mut row = a.cut_top(26.0);
+            let av = row.cut_left(24.0).center(20.0, 20.0);
+            if m.speaking {
+                ui.p.circle(av.cx(), av.cy(), 11.0, c.good);
+            }
+            let inner = if m.speaking { av.inset(1.5, 1.5) } else { av };
+            if let Some(bmp) = st.discord_avatar(m) {
+                ui.p.image(&bmp, inner, inner.h / 2.0, 1.0);
+            } else {
+                ui.p.circle(inner.cx(), inner.cy(), inner.h / 2.0, if m.speaking { c.good.alpha(0.35) } else { c.track });
+                let ch = m.name.chars().next().unwrap_or('?').to_uppercase().to_string();
+                ui.center(&ch, inner, 10.0, 600, c.text);
+            }
+            row.cut_left(6.0);
+            if m.deaf {
+                ui.p.icon(g::HEADSET_OFF, row.cut_right(22.0), 12.0, c.bad);
+            } else if m.mute {
+                ui.p.icon(g::MIC_OFF, row.cut_right(22.0), 12.0, c.dim);
+            }
+            ui.text(&m.name, row, 12.5, if m.speaking { 600 } else { 400 }, if m.speaking { c.text } else { c.dim });
+        }
+    }
 }
 
 fn media(ui: &mut Ui, r: Rect) {

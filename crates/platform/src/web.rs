@@ -27,6 +27,50 @@ const LIMIT: usize = 8 << 20;
 pub fn get(url: &str) -> Result<String> {
     fetch(url, LIMIT, |_| {}).map(|b| String::from_utf8_lossy(&b).into_owned())
 }
+
+/// HTTPS POST with `application/x-www-form-urlencoded` body.
+pub fn post_form(url: &str, body: &str) -> Result<String> {
+    unsafe {
+        let wide: Vec<u16> = url.encode_utf16().collect();
+        if wide.is_empty() {
+            return Err(E_INVALIDARG.into());
+        }
+        let mut u = URL_COMPONENTS { dwStructSize: size_of::<URL_COMPONENTS>() as u32, dwHostNameLength: u32::MAX, dwUrlPathLength: u32::MAX, ..Default::default() };
+        WinHttpCrackUrl(&wide, 0, &mut u)?;
+        if u.nScheme != WINHTTP_INTERNET_SCHEME_HTTPS {
+            return Err(E_INVALIDARG.into());
+        }
+        let host = HSTRING::from_wide(std::slice::from_raw_parts(u.lpszHostName.0, u.dwHostNameLength as usize));
+        let after = u.lpszHostName.0.offset_from(wide.as_ptr()) as usize + u.dwHostNameLength as usize;
+        let path = HSTRING::from_wide(&request_path(&wide[after..]));
+        let agent = HSTRING::from(concat!("Smooth/", env!("CARGO_PKG_VERSION")));
+        let s = Handle::new(WinHttpOpen(&agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
+        WinHttpSetTimeouts(s.0, 5000, 5000, 5000, 10000)?;
+        let c = Handle::new(WinHttpConnect(s.0, &host, u.nPort, 0))?;
+        let r = Handle::new(WinHttpOpenRequest(c.0, w!("POST"), &path, None, None, std::ptr::null(), WINHTTP_FLAG_SECURE))?;
+        let hdr = HSTRING::from("Content-Type: application/x-www-form-urlencoded\r\n");
+        let bytes = body.as_bytes();
+        WinHttpSendRequest(r.0, Some(&hdr), Some(bytes.as_ptr() as _), bytes.len() as u32, bytes.len() as u32, 0)?;
+        WinHttpReceiveResponse(r.0, std::ptr::null_mut())?;
+        let (mut code, mut n) = (0u32, 4u32);
+        WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, None, Some(&mut code as *mut _ as _), &mut n, std::ptr::null_mut())?;
+        let mut out = vec![];
+        let mut b = [0u8; 16384];
+        loop {
+            let mut n = 0;
+            WinHttpReadData(r.0, b.as_mut_ptr() as _, b.len() as u32, &mut n)?;
+            if n == 0 || out.len() > LIMIT {
+                break;
+            }
+            out.extend_from_slice(&b[..n as usize]);
+        }
+        let text = String::from_utf8_lossy(&out).into_owned();
+        if code != 200 {
+            return Err(Error::new(status(code), format!("HTTP {code}: {text}")));
+        }
+        Ok(text)
+    }
+}
 /// The server has answered that there is no such thing.
 pub fn missing(e: &Error) -> bool {
     e.code() == status(404)

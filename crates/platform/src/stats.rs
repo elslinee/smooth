@@ -232,9 +232,93 @@ pub fn disks() -> Vec<Disk> {
         .collect()
 }
 
+/// Ask Windows to trim the working sets of all accessible processes, returning freed physical bytes.
+pub fn clean_ram() -> u64 {
+    let avail = || {
+        let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        unsafe {
+            let _ = GlobalMemoryStatusEx(&mut m);
+        }
+        m.ullAvailPhys
+    };
+    let before = avail();
+    unsafe {
+        if let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
+            let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut more = Process32FirstW(s, &mut e).is_ok();
+            while more {
+                let pid = e.th32ProcessID;
+                if pid > 4 {
+                    if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SET_QUOTA, false, pid) {
+                        let _ = EmptyWorkingSet(p);
+                        let _ = CloseHandle(p);
+                    }
+                }
+                more = Process32NextW(s, &mut e).is_ok();
+            }
+            let _ = CloseHandle(s);
+        }
+        let _ = EmptyWorkingSet(GetCurrentProcess());
+    }
+    avail().saturating_sub(before)
+}
+
+/// Whether `exe` looks like a user-facing background app rather than a core Windows service.
+pub fn is_background_exe(exe: &str) -> bool {
+    let low = exe.to_ascii_lowercase();
+    if low.is_empty() || low.ends_with("\\smooth.exe") {
+        return false;
+    }
+    for skip in ["\\windows\\system32\\", "\\windows\\syswow64\\", "\\windows\\immersivecontrolpanel\\", "\\windows\\systemapps\\", "\\windows\\explorer.exe"] {
+        if low.contains(skip) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Terminate every running process whose image path matches `exe` (case-insensitive).
+pub fn end_exe(exe: &str) -> bool {
+    let mut pids = Vec::new();
+    let mut buf = [0u16; 1024];
+    unsafe {
+        let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(s, &mut e).is_ok();
+        while more {
+            let pid = e.th32ProcessID;
+            if pid > 4 {
+                if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+                    let mut len = buf.len() as u32;
+                    if QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok() {
+                        let path = String::from_utf16_lossy(&buf[..len as usize]);
+                        if path.eq_ignore_ascii_case(exe) {
+                            pids.push(pid);
+                        }
+                    }
+                    let _ = CloseHandle(p);
+                }
+            }
+            more = Process32NextW(s, &mut e).is_ok();
+        }
+        let _ = CloseHandle(s);
+    }
+    !pids.is_empty() && pids.into_iter().all(crate::wins::end_task)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn background_exe_filters_core_windows_services() {
+        assert!(!is_background_exe(""));
+        assert!(!is_background_exe(r"C:\Windows\System32\svchost.exe"));
+        assert!(!is_background_exe(r"C:\Windows\SysWOW64\dllhost.exe"));
+        assert!(!is_background_exe(r"C:\Windows\explorer.exe"));
+        assert!(!is_background_exe(r"C:\Users\me\AppData\Local\Programs\Smooth\smooth.exe"));
+        assert!(is_background_exe(r"C:\Users\me\AppData\Local\Discord\Discord.exe"));
+        assert!(is_background_exe(r"C:\Program Files (x86)\Steam\steam.exe"));
+    }
     #[test]
     fn activity_is_the_time_not_idle() {
         assert_eq!(busy((0, 0), (75, 100)), 0.25);

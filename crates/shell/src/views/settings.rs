@@ -489,6 +489,17 @@ fn rows(l: &mut List, p: Page) {
             l.field(tr("Add a calendar"), tr("Private .ics address from Google, Outlook or Apple"), Field::Calendar, "https://…");
             l.section(tr("Accounts"));
             l.field("GitHub", tr("Shows public contributions of this user"), Field::Github, tr("User name"));
+            let discord_state = if !st.discord.error.is_empty() {
+                st.discord.error.clone()
+            } else if st.discord.authed {
+                tr("Connected").to_string()
+            } else if !cfg.feeds.discord_client_id.is_empty() && !cfg.feeds.discord_client_secret.is_empty() {
+                tr("Waiting for Discord…").to_string()
+            } else {
+                tr("Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1)").to_string()
+            };
+            l.field("Discord Client ID", &discord_state, Field::DiscordId, "Client ID");
+            l.field("Discord Client Secret", tr("Used once to authorize local voice controls"), Field::DiscordSecret, "Client Secret");
         }
         Page::Privacy => {
             l.section(tr("What stays here"));

@@ -293,6 +293,8 @@ pub struct Games {
 #[serde(default)]
 pub struct Feeds {
     pub github: String,
+    pub discord_client_id: String,
+    pub discord_client_secret: String,
     pub calendars: Vec<String>,
     pub clipboard: bool,
 }
@@ -411,7 +413,7 @@ impl Default for Games {
 }
 impl Default for Feeds {
     fn default() -> Self {
-        Self { github: String::new(), calendars: vec![], clipboard: true }
+        Self { github: String::new(), discord_client_id: String::new(), discord_client_secret: String::new(), calendars: vec![], clipboard: true }
     }
 }
 

@@ -593,6 +593,91 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(18.0);
         }
+        Pill::Discord => {
+            use smooth_platform::discord::Cmd;
+            let d = &st.discord;
+            let title = st.discord_title();
+            let speaking = d.speaker().is_some() && !d.deaf && !d.mute;
+            let sub = if d.deaf {
+                tr("Deafened").to_string()
+            } else if d.mute {
+                tr("Muted").to_string()
+            } else if let Some(who) = d.speaker() {
+                who.to_string()
+            } else if d.authed {
+                let count = tr("{} in call").replace("{}", &d.members.len().max(1).to_string());
+                match st.discord_call_time() {
+                    Some(t) => format!("{count} · {t}"),
+                    None => count,
+                }
+            } else {
+                match st.discord_call_time() {
+                    Some(t) => format!("{} · {t}", tr("In call")),
+                    None => tr("In call").to_string(),
+                }
+            };
+            let dot = if d.deaf || d.mute { c.bad } else { c.good };
+            let avatar = st.discord_featured_avatar();
+            let app_id = st.discord_app_id();
+            f.gap(10.0);
+            f.add(30.0, |ui, r| {
+                let icon = r.center(28.0, 28.0);
+                if let Some(bmp) = &avatar {
+                    if speaking {
+                        ui.p.circle(icon.cx(), icon.cy(), 14.5, c.good);
+                    }
+                    let inner = if speaking { icon.inset(2.0, 2.0) } else { icon };
+                    ui.p.image(bmp, inner, inner.h / 2.0, 1.0);
+                    if d.deaf || d.mute {
+                        ui.p.circle(icon.right() - 2.0, icon.bottom() - 2.0, 5.0, c.solid);
+                        ui.p.circle(icon.right() - 2.0, icon.bottom() - 2.0, 3.5, c.bad);
+                    }
+                } else if let Some(id) = &app_id {
+                    ui.picture(&IconRef::App(id.clone()), r.center(26.0, 26.0));
+                    ui.p.circle(icon.right() - 2.0, icon.bottom() - 2.0, 5.0, c.solid);
+                    ui.p.circle(icon.right() - 2.0, icon.bottom() - 2.0, 3.5, dot);
+                } else {
+                    ui.p.circle(r.cx(), r.cy(), 4.5, dot);
+                }
+            });
+            f.gap(8.0);
+            let w = f.sh.measure(&title, 13.0, 600, None).0.max(f.sh.measure(&sub, 11.5, 400, None).0).ceil() + 2.0;
+            f.add(w.clamp(68.0, 180.0), |ui, r| {
+                ui.text(&title, rect(r.x, 6.0, r.w, 18.0), 13.0, 600, c.text);
+                ui.text(&sub, rect(r.x, 23.0, r.w, 16.0), 11.5, 400, if speaking { c.good } else { c.dim });
+            });
+            f.gap(8.0);
+            f.add(28.0, |ui, r| {
+                let q = r.center(28.0, 28.0);
+                if d.mute {
+                    ui.p.fill(q, 8.0, c.bad.alpha(0.22));
+                    ui.p.icon(g::MIC_OFF, q, 14.0, c.bad);
+                    ui.spot(q, tr("Unmute"), 8.0, Act::Discord(Cmd::ToggleMute));
+                } else {
+                    ui.icon_button(q, g::MIC, tr("Mute"), Act::Discord(Cmd::ToggleMute));
+                }
+            });
+            f.gap(2.0);
+            f.add(28.0, |ui, r| {
+                let q = r.center(28.0, 28.0);
+                if d.deaf {
+                    ui.p.fill(q, 8.0, c.bad.alpha(0.22));
+                    ui.p.icon(g::HEADSET_OFF, q, 14.0, c.bad);
+                    ui.spot(q, tr("Undeafen"), 8.0, Act::Discord(Cmd::ToggleDeafen));
+                } else {
+                    ui.icon_button(q, g::HEADPHONES, tr("Deafen"), Act::Discord(Cmd::ToggleDeafen));
+                }
+            });
+            if d.authed {
+                f.gap(2.0);
+                f.add(28.0, |ui, r| {
+                    let q = r.center(28.0, 28.0);
+                    ui.p.icon(g::HANG_UP, q, 14.0, c.bad);
+                    ui.spot(q, tr("Disconnect"), 8.0, Act::Discord(Cmd::Disconnect));
+                });
+            }
+            f.gap(10.0);
+        }
         Pill::Media => {
             let Some(t) = &st.track else { return };
             f.gap(8.0);

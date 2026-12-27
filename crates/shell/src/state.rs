@@ -51,6 +51,7 @@ pub enum What {
 pub enum Quick {
     Main,
     Tray,
+    Background,
     Wifi,
     Bluetooth,
     Sound,
@@ -108,6 +109,8 @@ pub enum Field {
     WifiPassword,
     Town,
     Github,
+    DiscordId,
+    DiscordSecret,
     Calendar,
     /// A file or address with limits.
     Limits,
@@ -174,11 +177,14 @@ pub enum Act {
     CloseApp(String),
     EndTask(String),
     EndProcess(u32),
+    EndExe(String),
+    CleanRam,
     Window(isize),
     ShowDesktop,
     CloseWindow(isize),
     Media(os::media::Cmd),
     AeriLike,
+    Discord(os::discord::Cmd),
     Timer(i64),
     Focus,
     TimerPause,
@@ -344,6 +350,7 @@ pub enum Pill {
     Shot,
     Code,
     Timer,
+    Discord,
     Media,
     /// When it starts, and its title.
     Next(i64, String),
@@ -378,6 +385,9 @@ pub struct State {
     pub track: Option<os::media::Track>,
     pub players: Vec<os::media::Player>,
     pub aeri: os::aeri::Status,
+    pub discord: os::discord::Status,
+    pub discord_avatars: HashMap<String, Option<Rc<Bitmap>>>,
+    pub discord_call_since: Option<Instant>,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
@@ -469,6 +479,9 @@ impl State {
             track: None,
             players: vec![],
             aeri: Default::default(),
+            discord: Default::default(),
+            discord_avatars: Default::default(),
+            discord_call_since: None,
             cover: None,
             levels: Default::default(),
             sound: Default::default(),
@@ -613,6 +626,8 @@ impl State {
             Pill::Code
         } else if self.timer.is_some() {
             Pill::Timer
+        } else if self.discord_active() {
+            Pill::Discord
         } else if self.track.as_ref().is_some_and(|t| t.playing) {
             Pill::Media
         } else if let Some((start, title)) = self.next_event() {
@@ -628,6 +643,68 @@ impl State {
     /// T3 Code, if it is installed.
     pub fn t3(&self) -> Option<&os::apps::App> {
         self.apps.iter().find(|a| a.name.starts_with("T3 Code"))
+    }
+    /// Whether Discord is currently using the microphone (zero-setup fallback detection).
+    pub fn discord_mic_active(&self) -> bool {
+        self.in_use.microphone.iter().any(|p| {
+            let low = p.to_ascii_lowercase();
+            if low.contains("discord") || low.contains("vesktop") || low.contains("legcord") {
+                return true;
+            }
+            self.wins.iter().any(|w| w.exe.eq_ignore_ascii_case(p) && w.title.to_ascii_lowercase().contains("discord"))
+        })
+    }
+    /// Whether a Discord call is active via RPC, UDP voice sockets, or microphone detection.
+    pub fn discord_active(&self) -> bool {
+        self.discord.in_call() || self.discord.udp_call || self.discord_mic_active()
+    }
+    /// App id for Discord so the pill and home card can show its icon.
+    pub fn discord_app_id(&self) -> Option<String> {
+        self.wins
+            .iter()
+            .find(|w| {
+                let exe = w.exe.to_ascii_lowercase();
+                exe.contains("discord") || exe.contains("vesktop") || exe.contains("legcord")
+            })
+            .and_then(|w| self.owner.get(&w.hwnd).cloned())
+            .or_else(|| self.apps.iter().find(|a| a.name.to_ascii_lowercase().contains("discord")).map(|a| a.id.clone()))
+    }
+    /// Cached avatar bitmap for a Discord voice member.
+    pub fn discord_avatar(&self, m: &os::discord::Member) -> Option<Rc<Bitmap>> {
+        let key = m.avatar_key()?;
+        self.discord_avatars.get(&key)?.clone()
+    }
+    /// Avatar bitmap representing the current call (active speaker, or other member in DM).
+    pub fn discord_featured_avatar(&self) -> Option<Rc<Bitmap>> {
+        self.discord.featured_member().and_then(|m| self.discord_avatar(m))
+    }
+    /// Formatted elapsed duration for the active Discord call (`MM:SS` or `H:MM:SS`).
+    pub fn discord_call_time(&self) -> Option<String> {
+        let secs = self.discord_call_since?.elapsed().as_secs();
+        let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
+        Some(if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m:02}:{s:02}") })
+    }
+    /// Display name for the active Discord call.
+    pub fn discord_title(&self) -> String {
+        if self.discord.in_call() {
+            return self.discord.title();
+        }
+        let win = self
+            .wins
+            .iter()
+            .find(|w| {
+                let exe = w.exe.to_ascii_lowercase();
+                exe.contains("discord") || exe.contains("vesktop") || exe.contains("legcord")
+            })
+            .or_else(|| self.wins.iter().find(|w| w.title.to_ascii_lowercase().contains("discord")));
+        if let Some(w) = win {
+            let t = w.title.trim();
+            let clean = t.strip_suffix(" - Discord").or_else(|| t.strip_prefix("Discord | ")).unwrap_or(t).trim();
+            if !clean.is_empty() && !clean.eq_ignore_ascii_case("discord") {
+                return clean.to_string();
+            }
+        }
+        "Discord".to_string()
     }
     /// The agents that wait for the user, or else those at work, if that is of interest.
     pub fn busy_agents(&self) -> Vec<&Agent> {

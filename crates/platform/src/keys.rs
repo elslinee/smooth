@@ -333,6 +333,13 @@ pub fn paste() {
         SendInput(&[press(VK_CONTROL, false), press(VK_V, false), press(VK_V, true), press(VK_CONTROL, true)], size_of::<INPUT>() as i32);
     }
 }
+/// Press Ctrl+Shift+<ASCII letter> (e.g. for Discord Mute/Deafen global keybinds).
+pub fn ctrl_shift(ch: u8) {
+    let k = VIRTUAL_KEY(ch as u16);
+    unsafe {
+        SendInput(&[press(VK_CONTROL, false), press(VK_SHIFT, false), press(k, false), press(k, true), press(VK_SHIFT, true), press(VK_CONTROL, true)], size_of::<INPUT>() as i32);
+    }
+}
 /// Is something held down that would turn Ctrl+V into something else, or Enter, which would repeat?
 pub fn busy() -> bool {
     [VK_LWIN, VK_RWIN, VK_SHIFT, VK_CONTROL, VK_MENU, VK_RETURN, VK_V].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0)
