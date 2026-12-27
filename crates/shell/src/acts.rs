@@ -87,6 +87,35 @@ impl App {
                 }
                 self.set(|c| c.bar.start_pins = Some(v));
             }
+            Act::StartPinTop(id) => {
+                let mut v = crate::views::start::pinned(&self.st);
+                v.retain(|p| *p != id);
+                v.insert(0, id);
+                self.set(|c| c.bar.start_pins = Some(v));
+            }
+            Act::StartView(v) => {
+                self.st.start_view = v;
+                if v != StartView::All {
+                    self.st.start_letter = None;
+                }
+                self.dirty |= topic::VIEW;
+            }
+            Act::StartFilter(f) => {
+                self.st.start_filter = f;
+                self.st.start_letter = None;
+                self.dirty |= topic::VIEW;
+            }
+            Act::StartLetter(ch) => {
+                self.st.start_letter = if self.st.start_letter == ch { None } else { ch };
+                if self.st.start_view == StartView::Letters {
+                    self.st.start_view = StartView::All;
+                }
+                self.dirty |= topic::VIEW;
+            }
+            Act::StartLayout(l) => {
+                self.st.start_layout = l;
+                self.dirty |= topic::VIEW;
+            }
             Act::Uninstall(id) => {
                 self.expect();
                 self.close(false);

@@ -638,6 +638,19 @@ impl Page {
             _ => r,
         })
     }
+    /// Draggable spots inside the scrolled body with their centers in page coordinates.
+    pub fn body_drag_spots(&self) -> Vec<(String, f32, f32)> {
+        let Some(b) = &self.body else { return vec![] };
+        b.out
+            .spots
+            .iter()
+            .filter_map(|s| {
+                let key = s.drag.clone()?;
+                let r = s.r.offset(b.area.x, b.area.y - b.scroll);
+                Some((key, r.cx(), r.cy()))
+            })
+            .collect()
+    }
     /// Whether something in the scrolled part can be seen.
     pub fn in_view(&self, r: Rect) -> bool {
         self.body.as_ref().is_none_or(|b| r.bottom() > b.area.y + 2.0 && r.y < b.area.bottom() - 2.0)

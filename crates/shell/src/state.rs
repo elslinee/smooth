@@ -100,6 +100,32 @@ pub enum Tab {
     Notes,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StartView {
+    #[default]
+    Home,
+    All,
+    Letters,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AppFilter {
+    #[default]
+    All,
+    Games,
+    Dev,
+    Internet,
+    Media,
+    System,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AppLayout {
+    #[default]
+    Grid,
+    List,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Field {
     Search,
@@ -170,6 +196,11 @@ pub enum Act {
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
+    StartPinTop(String),
+    StartView(StartView),
+    StartFilter(AppFilter),
+    StartLetter(Option<char>),
+    StartLayout(AppLayout),
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -432,6 +463,11 @@ pub struct State {
 
     // The interface itself.
     pub tab: Tab,
+    pub start_view: StartView,
+    pub start_filter: AppFilter,
+    pub start_letter: Option<char>,
+    pub start_layout: AppLayout,
+    pub start_drag: Option<String>,
     pub day: Date,
     pub month: bool,
     pub drafts: BTreeMap<Field, TextBox>,
@@ -519,6 +555,11 @@ impl State {
             recent: vec![],
             timer: None,
             tab: Tab::Stash,
+            start_view: StartView::Home,
+            start_filter: AppFilter::All,
+            start_letter: None,
+            start_layout: AppLayout::Grid,
+            start_drag: None,
             day: Date::of(now),
             month: false,
             drafts: Default::default(),

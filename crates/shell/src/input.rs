@@ -38,6 +38,8 @@ pub enum Grab {
     Text(Field, Slot),
     /// An app being moved along the bar.
     App(String, isize),
+    /// A pinned app being reordered in 2D inside Start.
+    StartPin(String, Slot, isize),
     Island(Island),
     /// A window hanging on the pointer by its picture.
     Window,
@@ -138,6 +140,13 @@ impl App {
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, x);
                     }
+                    (slot, Some(key)) if far > APP_DRAG && matches!(self.panel(), Some(What::Start)) && matches!(slot, Slot::Pop | Slot::Bar(Island::Pill)) => {
+                        let (slot, place) = (*slot, *place);
+                        self.hide_tip();
+                        self.feel(n, slot, place, None);
+                        self.grab = Grab::StartPin(key, slot, h);
+                        self.drag_start_pin(n, x, y);
+                    }
                     (Slot::Bar(i), None) if far > ISLAND_DRAG && *i != Island::Pill && self.shown.panel.is_none() => {
                         let i = *i;
                         let place = *place;
@@ -172,6 +181,7 @@ impl App {
                 self.place_caret(n, slot, f, x, true);
             }
             Grab::App(..) => self.drag_app(n, x),
+            Grab::StartPin(..) => self.drag_start_pin(n, x, y),
             Grab::Island(i) => {
                 let i = *i;
                 self.drag_island(n, i, x);
@@ -475,6 +485,7 @@ impl App {
             }
             Grab::Slide(s, ..) => self.slide_end(&s),
             Grab::App(id, _) => self.drop_app(n, &id),
+            Grab::StartPin(..) => self.drop_start_pin(),
             Grab::Island(..) => {
                 self.shown.held = None;
                 self.dirty |= topic::VIEW;
@@ -503,6 +514,7 @@ impl App {
                     self.drop_app(n, &id);
                 }
             }
+            Grab::StartPin(..) => self.drop_start_pin(),
             Grab::Island(..) => {
                 self.shown.held = None;
                 self.dirty |= topic::VIEW;
@@ -593,6 +605,42 @@ impl App {
         let pins: Vec<String> = self.st.order.iter().filter(|o| self.st.pins().contains(o)).cloned().collect();
         if pins != self.st.pins() {
             self.set(|c| c.bar.pins = Some(pins));
+        }
+    }
+    fn drag_start_pin(&mut self, n: usize, x: f32, y: f32) {
+        let Grab::StartPin(id, slot, _) = &self.grab else { return };
+        let (id, slot) = (id.clone(), *slot);
+        if self.st.start_drag.as_deref() != Some(&id) {
+            self.st.start_drag = Some(id.clone());
+            self.dirty |= topic::VIEW;
+        }
+        let Some(s) = self.screens[n].surface(slot) else { return };
+        let spots: Vec<(String, f32, f32)> = s
+            .page
+            .body_drag_spots()
+            .into_iter()
+            .map(|(k, cx, cy)| (k, cx + s.rect.x, cy + s.rect.y))
+            .collect();
+        let Some(from) = spots.iter().position(|p| p.0 == id) else { return };
+        let Some(to) = spots
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| (a.1 - x).hypot(a.2 - y).total_cmp(&(b.1 - x).hypot(b.2 - y)))
+            .map(|(i, _)| i)
+        else {
+            return;
+        };
+        if to != from {
+            let mut pins = crate::views::start::pinned(&self.st);
+            if let (Some(a), Some(b)) = (pins.iter().position(|p| p == &id), pins.iter().position(|p| p == &spots[to].0)) {
+                move_item(&mut pins, a, b);
+                self.set(|c| c.bar.start_pins = Some(pins));
+            }
+        }
+    }
+    fn drop_start_pin(&mut self) {
+        if self.st.start_drag.take().is_some() {
+            self.dirty |= topic::VIEW;
         }
     }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
