@@ -226,10 +226,29 @@ fn rows(l: &mut List, p: Page) {
                 let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
                 l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
             }
-            if let Some(q) = l.row(tr("Shadow"), tr("How heavy the shadow under the bar is"), 230.0) {
-                let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
-                l.ui.slider(r, cfg.look.shadow / 1.5, None, tr("Shadow"), Slide::Shadow);
+            let strength = if st.pal.dark { cfg.look.shadow_dark } else { cfg.look.shadow_light };
+            if let Some(q) = l.row(tr("Shadow strength"), tr("Remembered separately for the dark and light theme"), 250.0) {
+                let slider = rect(q.right() - 198.0, q.cy() - 14.0, 132.0, 28.0);
+                l.ui.slider(slider, strength, None, tr("Shadow strength"), Slide::ShadowStrength);
+                let color = l.ui.c.text;
+                l.ui.right(&format!("{}%", (strength * 100.0).round() as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
             }
+            if let Some(q) = l.row(tr("Shadow distance"), tr("How far below the bar the shadow sits; 0 centres it"), 250.0) {
+                let slider = rect(q.right() - 198.0, q.cy() - 14.0, 132.0, 28.0);
+                l.ui.slider(slider, cfg.look.shadow_offset / Look::SHADOW_OFFSET_MAX, None, tr("Shadow distance"), Slide::ShadowOffset);
+                let color = l.ui.c.text;
+                l.ui.right(&format!("{} px", cfg.look.shadow_offset as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
+            }
+            l.button(
+                tr("Reset shadows"),
+                "",
+                tr("Reset"),
+                Act::Set(Rc::new(|c: &mut Config| {
+                    c.look.shadow_dark = Look::SHADOW_DARK;
+                    c.look.shadow_light = Look::SHADOW_LIGHT;
+                    c.look.shadow_offset = Look::SHADOW_OFFSET;
+                })),
+            );
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));

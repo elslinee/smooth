@@ -171,8 +171,12 @@ pub struct Look {
     pub glass: Glass,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
-    /// 0 (none) - 1.5 (heavy); 1 is the original.
-    pub shadow: f32,
+    /// Shadow strength in the dark theme, 0 (none) - 1.
+    pub shadow_dark: f32,
+    /// Shadow strength in the light theme, 0 (none) - 1.
+    pub shadow_light: f32,
+    /// How far the shadow sits below the glass, 0 - 16 pixels at 100%; 0 centres it.
+    pub shadow_offset: f32,
     /// `#rrggbb`; empty follows the wallpaper.
     pub accent: String,
     pub font: String,
@@ -322,13 +326,22 @@ impl Default for General {
         }
     }
 }
+impl Look {
+    pub const SHADOW_DARK: f32 = 1.0;
+    pub const SHADOW_LIGHT: f32 = 0.55;
+    pub const SHADOW_OFFSET: f32 = 6.0;
+    pub const SHADOW_OFFSET_MAX: f32 = 16.0;
+}
+
 impl Default for Look {
     fn default() -> Self {
         Self {
             theme: Theme::Auto,
             glass: Glass::Live,
             tint: 0.62,
-            shadow: 1.0,
+            shadow_dark: Look::SHADOW_DARK,
+            shadow_light: Look::SHADOW_LIGHT,
+            shadow_offset: Look::SHADOW_OFFSET,
             accent: String::new(),
             font: String::new(),
             style: MotionStyle::Springy,
@@ -458,7 +471,10 @@ impl Config {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
             }
         }
-        self.look.shadow = if self.look.shadow.is_finite() { self.look.shadow.clamp(0.0, 1.5) } else { 1.0 };
+        let fix = |v: f32, max: f32, by: f32| if v.is_finite() { v.clamp(0.0, max) } else { by };
+        self.look.shadow_dark = fix(self.look.shadow_dark, 1.0, Look::SHADOW_DARK);
+        self.look.shadow_light = fix(self.look.shadow_light, 1.0, Look::SHADOW_LIGHT);
+        self.look.shadow_offset = fix(self.look.shadow_offset, Look::SHADOW_OFFSET_MAX, Look::SHADOW_OFFSET).round();
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
         if !matches!(self.look.accent.as_str(), "" | "windows") && Color::parse(&self.look.accent).is_none() {
@@ -555,6 +571,13 @@ mod tests {
         let copy = p.with_extension("broken.toml");
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), "[look\ntint = 0.5");
         let _ = (std::fs::remove_file(p), std::fs::remove_file(copy));
+    }
+    #[test]
+    fn shadows_keep_to_their_range() {
+        let c = Config::parse("[look]\nshadow_dark = 9.0\nshadow_light = -1.0\nshadow_offset = 99.0\n");
+        assert_eq!((c.look.shadow_dark, c.look.shadow_light, c.look.shadow_offset), (1.0, 0.0, 16.0));
+        let d = Config::parse("[look]\nshadow_dark = \"heavy\"\n");
+        assert_eq!((d.look.shadow_dark, d.look.shadow_light, d.look.shadow_offset), (Look::SHADOW_DARK, Look::SHADOW_LIGHT, Look::SHADOW_OFFSET));
     }
     #[test]
     fn values_are_clamped() {

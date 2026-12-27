@@ -125,7 +125,9 @@ pub enum Slide {
     App(String),
     Seek,
     Tint,
-    Shadow,
+    /// The strength of the shadow in the theme that is on now.
+    ShadowStrength,
+    ShadowOffset,
     IconSize,
 }
 
