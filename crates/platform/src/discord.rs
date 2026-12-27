@@ -478,6 +478,7 @@ fn run(cmd_rx: Receiver<Cmd>, post: Post<Status>, mut client_id: String, mut cli
                         }
                         ("AUTHENTICATE", _) => {
                             st.authed = true;
+                            st.udp_call = false;
                             st.error.clear();
                             if let Some(id) = data.pointer("/user/id").and_then(Value::as_str) {
                                 st.self_id = id.to_string();
