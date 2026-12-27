@@ -581,3 +581,4 @@ Waiting for Discord… = Discord を待機中…
 Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1) = Discord Developer Portal でアプリを作成 (Redirect URI: 127.0.0.1)
 Used once to authorize local voice controls = ローカル通話操作の認証に一度だけ使用されます
 In call = 通話中
+System & services = システムとサービス

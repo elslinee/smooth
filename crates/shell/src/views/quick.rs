@@ -15,8 +15,108 @@ fn tray(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| i.available()).map(|(i, _)| i).collect()
 }
 
-fn background(st: &State) -> Vec<&smooth_platform::stats::Process> {
-    st.top.iter().filter(|p| smooth_platform::stats::is_background_exe(&p.exe) && !st.wins.iter().any(|w| w.exe.eq_ignore_ascii_case(&p.exe))).collect()
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BgGroup {
+    Apps,
+    System,
+}
+
+struct BgItem {
+    name: String,
+    exe: String,
+    memory: u64,
+}
+
+fn clean_label(raw: &str) -> String {
+    raw.replace(['_', '-'], " ")
+        .split_whitespace()
+        .map(|w| {
+            if w.chars().all(|c| c.is_ascii_lowercase()) {
+                let mut ch = w.chars();
+                match ch.next() {
+                    Some(first) => format!("{}{}", first.to_ascii_uppercase(), ch.as_str()),
+                    None => String::new(),
+                }
+            } else {
+                w.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn bg_info(st: &State, exe: &str) -> (BgGroup, String) {
+    let stem = smooth_platform::util::file_stem(exe);
+    let low = stem.to_ascii_lowercase();
+    let known: Option<(BgGroup, &str)> = match low.as_str() {
+        "msedgewebview2" => Some((BgGroup::System, "Edge WebView2")),
+        "nvidia overlay" | "nvidia share" => Some((BgGroup::System, "NVIDIA Overlay")),
+        "nvcontainer" | "nvdisplay.container" | "nvidia web helper" | "nvtelemetrycontainer" | "nvsphelper64" => Some((BgGroup::System, "NVIDIA Services")),
+        "tabtip" | "tabtip32" => Some((BgGroup::System, "Touch Keyboard")),
+        "textinputhost" => Some((BgGroup::System, "Windows Input")),
+        "language_server" => Some((BgGroup::System, "Language Server")),
+        "rust-analyzer" => Some((BgGroup::System, "Rust Analyzer")),
+        "mspcmanagercore" => Some((BgGroup::System, "PC Manager Core")),
+        "mspcmanagerservice" => Some((BgGroup::System, "PC Manager Service")),
+        "mspcmanager" => Some((BgGroup::Apps, "Microsoft PC Manager")),
+        "fdm" => Some((BgGroup::Apps, "Free Download Manager")),
+        "discord" | "discordptb" | "discordcanary" => Some((BgGroup::Apps, "Discord")),
+        "steam" | "steamwebhelper" => Some((BgGroup::Apps, "Steam")),
+        "epicgameslauncher" | "epicwebhelper" => Some((BgGroup::Apps, "Epic Games")),
+        "rustyfiles" => Some((BgGroup::Apps, "RustyFiles")),
+        "whatsapp" => Some((BgGroup::Apps, "WhatsApp")),
+        "telegram" => Some((BgGroup::Apps, "Telegram")),
+        "spotify" => Some((BgGroup::Apps, "Spotify")),
+        "aeri" => Some((BgGroup::Apps, "Aeri")),
+        "chrome" => Some((BgGroup::Apps, "Google Chrome")),
+        "msedge" => Some((BgGroup::Apps, "Microsoft Edge")),
+        "brave" => Some((BgGroup::Apps, "Brave")),
+        "firefox" => Some((BgGroup::Apps, "Firefox")),
+        "code" => Some((BgGroup::Apps, "VS Code")),
+        _ => None,
+    };
+    if let Some((g, name)) = known {
+        return (g, name.to_string());
+    }
+    let path_low = exe.to_ascii_lowercase();
+    let is_sys = ["\\windows\\", "\\common files\\", "\\nvidia", "\\intel\\", "\\amd\\", "\\realtek\\", "edgewebview"].iter().any(|k| path_low.contains(k))
+        || ["service", "helper", "daemon", "agent", "broker", "host", "server", "updater", "container", "overlay", "core"].iter().any(|s| low.ends_with(s));
+    let raw = st.app_name(exe);
+    let name = if raw.eq_ignore_ascii_case(&stem) { clean_label(&raw) } else { raw };
+    (if is_sys { BgGroup::System } else { BgGroup::Apps }, name)
+}
+
+fn background_groups(st: &State) -> Vec<(BgGroup, Vec<BgItem>)> {
+    let mut apps = Vec::new();
+    let mut system = Vec::new();
+    for p in st.top.iter().filter(|p| smooth_platform::stats::is_background_exe(&p.exe) && !st.wins.iter().any(|w| w.exe.eq_ignore_ascii_case(&p.exe))) {
+        let (group, name) = bg_info(st, &p.exe);
+        let item = BgItem { name, exe: p.exe.clone(), memory: p.memory };
+        match group {
+            BgGroup::Apps => apps.push(item),
+            BgGroup::System => system.push(item),
+        }
+    }
+    let mut out = Vec::new();
+    if !apps.is_empty() {
+        out.push((BgGroup::Apps, apps));
+    }
+    if !system.is_empty() {
+        out.push((BgGroup::System, system));
+    }
+    out
+}
+
+fn background_height(st: &State) -> f32 {
+    let groups = background_groups(st);
+    let mut h = 0.0;
+    for (i, (_, items)) in groups.iter().enumerate() {
+        if i > 0 {
+            h += 8.0;
+        }
+        h += 26.0 + items.len() as f32 * 46.0;
+    }
+    h
 }
 
 fn tray_label(st: &State, i: usize) -> String {
@@ -63,7 +163,7 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
         }
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Tray => (PAD * 2.0 + 48.0 + tray(st).len().max(1) as f32 * 46.0).min(500.0),
-        Quick::Background => (PAD * 2.0 + 48.0 + 46.0 + background(st).len().max(3) as f32 * 46.0).min(520.0),
+        Quick::Background => (PAD * 2.0 + 48.0 + 46.0 + background_height(st).max(138.0)).min(540.0),
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)).min(620.0),
         Quick::Power => PAD * 2.0 + 48.0 + if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 } + 28.0 + st.plans.len() as f32 * 42.0 + 44.0,
     };
@@ -90,11 +190,11 @@ pub fn draw(ui: &mut Ui, q: Quick) {
             let foot = a.cut_bottom(36.0);
             a.cut_bottom(10.0);
             ui.button(foot, Some(g::MEMORY), tr("Clean RAM"), Kind::Normal, Act::CleanRam);
-            let n = background(ui.st).len();
-            if n == 0 {
+            let h = background_height(ui.st);
+            if h == 0.0 {
                 ui.empty(a, g::APPS, tr("No background apps"), "");
             } else {
-                ui.out.body = Some((a, n as f32 * 46.0));
+                ui.out.body = Some((a, h));
             }
         }
         Quick::Wifi => wifi(ui, a),
@@ -401,18 +501,31 @@ pub fn body(ui: &mut Ui, q: Quick) {
             }
         }
         Quick::Background => {
-            for p in background(st) {
-                let r = a.cut_top(46.0).inset(0.0, 2.0);
-                ui.p.fill(r, 13.0, c.card);
-                let mut row = r.inset(10.0, 0.0);
-                ui.picture(&IconRef::App(p.exe.clone()), row.cut_left(26.0).center(22.0, 22.0));
-                row.cut_left(10.0);
-                let stop = row.cut_right(30.0).center(28.0, 28.0);
-                ui.icon_button(stop, g::CLOSE, tr("End task"), Act::EndExe(p.exe.clone()));
-                row.cut_right(4.0);
-                ui.right(&bytes(p.memory), row.cut_right(66.0), 12.0, 600, c.dim);
-                row.cut_right(6.0);
-                ui.text(&st.app_name(&p.exe), row, 13.0, 500, c.text);
+            for (gi, (group, items)) in background_groups(st).into_iter().enumerate() {
+                if gi > 0 {
+                    a.cut_top(8.0);
+                }
+                let total: u64 = items.iter().map(|i| i.memory).sum();
+                let mut hdr = a.cut_top(26.0).inset(4.0, 0.0);
+                let label = match group {
+                    BgGroup::Apps => tr("Apps"),
+                    BgGroup::System => tr("System & services"),
+                };
+                ui.right(&bytes(total), hdr.cut_right(72.0), 11.5, 600, c.faint);
+                ui.text(label, hdr, 12.0, 600, c.dim);
+                for p in items {
+                    let r = a.cut_top(46.0).inset(0.0, 2.0);
+                    ui.p.fill(r, 13.0, c.card);
+                    let mut row = r.inset(10.0, 0.0);
+                    ui.picture(&IconRef::App(p.exe.clone()), row.cut_left(26.0).center(22.0, 22.0));
+                    row.cut_left(10.0);
+                    let stop = row.cut_right(30.0).center(28.0, 28.0);
+                    ui.icon_button(stop, g::CLOSE, tr("End task"), Act::EndExe(p.exe.clone()));
+                    row.cut_right(4.0);
+                    ui.right(&bytes(p.memory), row.cut_right(66.0), 12.0, 600, c.dim);
+                    row.cut_right(6.0);
+                    ui.text(&p.name, row, 13.0, 500, c.text);
+                }
             }
         }
         Quick::Wifi => {

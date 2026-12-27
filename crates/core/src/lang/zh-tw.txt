@@ -581,3 +581,4 @@ Waiting for Discord… = 正在等待 Discord…
 Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1) = 在 Discord Developer Portal 建立應用程式（Redirect URI: 127.0.0.1）
 Used once to authorize local voice controls = 僅用於一次性授權本機語音控制
 In call = 通話中
+System & services = 系統與服務

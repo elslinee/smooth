@@ -578,3 +578,4 @@ Waiting for Discord… = Oczekiwanie na Discorda…
 Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1) = Utwórz aplikację w Discord Developer Portal (Redirect URI: 127.0.0.1)
 Used once to authorize local voice controls = Używane raz do autoryzacji lokalnego sterowania głosem
 In call = W rozmowie
+System & services = System i usługi

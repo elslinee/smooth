@@ -579,3 +579,4 @@ Waiting for Discord… = Várakozás a Discordra…
 Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1) = Hozz létre egy alkalmazást a Discord Developer Portalon (Redirect URI: 127.0.0.1)
 Used once to authorize local voice controls = Egyszer használatos a helyi hangvezérlés engedélyezéséhez
 In call = Hívásban
+System & services = Rendszer és szolgáltatások

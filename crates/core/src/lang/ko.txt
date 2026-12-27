@@ -580,3 +580,4 @@ Waiting for Discord… = Discord 대기 중…
 Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1) = Discord Developer Portal에서 앱 생성 (Redirect URI: 127.0.0.1)
 Used once to authorize local voice controls = 로컬 음성 제어 인증에 한 번만 사용됩니다
 In call = 통화 중
+System & services = 시스템 및 서비스

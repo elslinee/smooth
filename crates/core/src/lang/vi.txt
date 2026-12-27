@@ -582,3 +582,4 @@ Waiting for Discord… = Đang chờ Discord…
 Create an app in Discord Developer Portal (Redirect URI: 127.0.0.1) = Tạo ứng dụng trong Discord Developer Portal (Redirect URI: 127.0.0.1)
 Used once to authorize local voice controls = Chỉ dùng một lần để cấp quyền điều khiển thoại cục bộ
 In call = Đang gọi
+System & services = Hệ thống và dịch vụ
