@@ -560,3 +560,7 @@ Shadow distance = 影の距離
 How far below the bar the shadow sits; 0 centres it = バーの下にどれだけ離して影を置くか。0で中央
 Reset shadows = 影をリセット
 Reset = リセット
+Greeting = あいさつ
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = ピルとホームパネルであいさつします。オフにすると、待機中のピルは点だけになります
+Magnify strength = 拡大の強さ
+How much the icon under the pointer grows = ポインターの下のアイコンがどれだけ大きくなるか

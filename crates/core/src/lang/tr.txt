@@ -560,3 +560,7 @@ Shadow distance = Gölge mesafesi
 How far below the bar the shadow sits; 0 centres it = Gölgenin çubuğun ne kadar altında durduğu; 0 ortalar
 Reset shadows = Gölgeleri sıfırla
 Reset = Sıfırla
+Greeting = Karşılama
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Hapta ve ana panelde selam ver. Kapalıyken boştaki hap bir noktaya küçülür
+Magnify strength = Büyütme gücü
+How much the icon under the pointer grows = İmlecin altındaki simgenin ne kadar büyüyeceği

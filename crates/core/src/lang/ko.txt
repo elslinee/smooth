@@ -559,3 +559,7 @@ Shadow distance = 그림자 거리
 How far below the bar the shadow sits; 0 centres it = 막대 아래로 그림자가 떨어지는 거리. 0이면 가운데
 Reset shadows = 그림자 초기화
 Reset = 초기화
+Greeting = 인사말
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = 알약과 홈 패널에서 인사합니다. 끄면 대기 중인 알약이 점으로 줄어듭니다
+Magnify strength = 확대 강도
+How much the icon under the pointer grows = 포인터 아래 아이콘이 얼마나 커지는지

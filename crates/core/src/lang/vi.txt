@@ -561,3 +561,7 @@ Shadow distance = Khoảng cách của bóng
 How far below the bar the shadow sits; 0 centres it = Bóng nằm thấp hơn thanh bao xa; 0 là ở giữa
 Reset shadows = Đặt lại bóng
 Reset = Đặt lại
+Greeting = Lời chào
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Chào trong viên thuốc và bảng chính. Nếu tắt, viên thuốc rảnh sẽ thu thành một chấm
+Magnify strength = Độ phóng đại
+How much the icon under the pointer grows = Biểu tượng dưới con trỏ phóng to bao nhiêu

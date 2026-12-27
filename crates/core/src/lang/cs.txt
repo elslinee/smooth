@@ -558,3 +558,7 @@ Shadow distance = Vzdálenost stínu
 How far below the bar the shadow sits; 0 centres it = Jak hluboko pod lištou stín leží; 0 ho vystředí
 Reset shadows = Obnovit stíny
 Reset = Obnovit
+Greeting = Pozdrav
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Zdravit v pilulce i na domovském panelu. Bez něj se nečinná pilulka zmenší na tečku
+Magnify strength = Síla zvětšení
+How much the icon under the pointer grows = Jak moc se zvětší ikona pod ukazatelem

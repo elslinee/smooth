@@ -206,6 +206,7 @@ fn rows(l: &mut List, p: Page) {
             let widest = all.iter().map(|l| l.name()).chain([tr("Auto")]).map(|n| l.ui.p.measure(n, 13.0, 600)).fold(0.0, f32::max);
             l.select(tr("Language"), "", label, widest, Menu::Language);
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
+            l.toggle(tr("Greeting"), tr("Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot"), cfg.general.greeting, |c| c.general.greeting ^= true);
             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, tr("24 h") => Clock::H24, tr("12 h") => Clock::H12));
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
@@ -303,6 +304,15 @@ fn rows(l: &mut List, p: Page) {
                 l.ui.right(&format!("{} px", size as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
             }
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            if cfg.bar.magnify {
+                if let Some(q) = l.row(tr("Magnify strength"), tr("How much the icon under the pointer grows"), 250.0) {
+                    let slider = rect(q.right() - 198.0, q.cy() - 14.0, 132.0, 28.0);
+                    let range = Bar::MAGNIFY_MAX - Bar::MAGNIFY_MIN;
+                    l.ui.slider(slider, (cfg.bar.magnify_scale - Bar::MAGNIFY_MIN) / range, None, tr("Magnify strength"), Slide::Magnify);
+                    let color = l.ui.c.text;
+                    l.ui.right(&format!("{}%", (cfg.bar.magnify_scale * 100.0).round() as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
+                }
+            }
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
             for id in &cfg.bar.hidden_apps {
                 let k = id.clone();

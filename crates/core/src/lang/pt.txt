@@ -561,3 +561,7 @@ Shadow distance = Distância da sombra
 How far below the bar the shadow sits; 0 centres it = A que distância abaixo da barra fica a sombra; 0 centraliza
 Reset shadows = Repor sombras
 Reset = Repor
+Greeting = Saudação
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Cumprimentar na pílula e no painel inicial. Sem ela, a pílula inativa reduz-se a um ponto
+Magnify strength = Intensidade da ampliação
+How much the icon under the pointer grows = Quanto o ícone sob o ponteiro cresce

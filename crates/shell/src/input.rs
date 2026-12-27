@@ -553,6 +553,7 @@ impl App {
                 let dark = self.st.pal.dark;
                 self.set(|c| *(if dark { &mut c.look.shadow_dark } else { &mut c.look.shadow_light }) = v);
             }
+            Slide::Magnify => self.set(|c| c.bar.magnify_scale = Bar::MAGNIFY_MIN + (Bar::MAGNIFY_MAX - Bar::MAGNIFY_MIN) * v),
             Slide::ShadowOffset => self.set(|c| c.look.shadow_offset = (Look::SHADOW_OFFSET_MAX * v).round()),
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
             Slide::IconSize => self.set(|c| c.bar.icon_size = (Bar::ICON_SIZE_MIN + (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN) * v).round()),

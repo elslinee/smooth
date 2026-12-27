@@ -128,6 +128,7 @@ pub enum Slide {
     /// The strength of the shadow in the theme that is on now.
     ShadowStrength,
     ShadowOffset,
+    Magnify,
     IconSize,
 }
 

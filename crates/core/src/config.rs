@@ -152,6 +152,8 @@ pub struct General {
     pub name: String,
     pub size: Size,
     pub replace_taskbar: bool,
+    /// Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot.
+    pub greeting: bool,
     pub win_key: bool,
     pub alt_tab: bool,
     pub media_keys: bool,
@@ -202,6 +204,8 @@ pub struct Bar {
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
+    /// How much the icon under the pointer grows: 1 (not at all) - 1.8.
+    pub magnify_scale: f32,
     pub middle_click_closes: bool,
     pub labels: bool,
     pub disk: DiskShows,
@@ -231,6 +235,9 @@ impl Bar {
 impl Bar {
     pub const ICON_SIZE_MIN: f32 = 16.0;
     pub const ICON_SIZE_MAX: f32 = 32.0;
+    pub const MAGNIFY_MIN: f32 = 1.0;
+    pub const MAGNIFY: f32 = 1.4;
+    pub const MAGNIFY_MAX: f32 = 1.8;
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -315,6 +322,7 @@ impl Default for General {
             name: String::new(),
             size: Size::Normal,
             replace_taskbar: true,
+            greeting: true,
             win_key: true,
             alt_tab: true,
             media_keys: true,
@@ -364,6 +372,7 @@ impl Default for Bar {
             reserve_space: true,
             icon_size: 26.0,
             magnify: true,
+            magnify_scale: Bar::MAGNIFY,
             middle_click_closes: false,
             labels: true,
             disk: DiskShows::Free,
@@ -476,6 +485,7 @@ impl Config {
         self.look.shadow_light = fix(self.look.shadow_light, 1.0, Look::SHADOW_LIGHT);
         self.look.shadow_offset = fix(self.look.shadow_offset, Look::SHADOW_OFFSET_MAX, Look::SHADOW_OFFSET).round();
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
+        self.bar.magnify_scale = if self.bar.magnify_scale.is_finite() { (self.bar.magnify_scale.clamp(Bar::MAGNIFY_MIN, Bar::MAGNIFY_MAX) * 20.0).round() / 20.0 } else { Bar::MAGNIFY };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
         if !matches!(self.look.accent.as_str(), "" | "windows") && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
@@ -578,6 +588,14 @@ mod tests {
         assert_eq!((c.look.shadow_dark, c.look.shadow_light, c.look.shadow_offset), (1.0, 0.0, 16.0));
         let d = Config::parse("[look]\nshadow_dark = \"heavy\"\n");
         assert_eq!((d.look.shadow_dark, d.look.shadow_light, d.look.shadow_offset), (Look::SHADOW_DARK, Look::SHADOW_LIGHT, Look::SHADOW_OFFSET));
+    }
+    #[test]
+    fn magnify_and_greeting_have_sane_values() {
+        let c = Config::parse("[bar]\nmagnify_scale = 9.0\n[general]\ngreeting = false\n");
+        assert_eq!((c.bar.magnify_scale, c.general.greeting), (Bar::MAGNIFY_MAX, false));
+        assert_eq!(Config::parse("[bar]\nmagnify_scale = 0.2\n").bar.magnify_scale, Bar::MAGNIFY_MIN);
+        let d = Config::default();
+        assert!(d.general.greeting && d.bar.magnify_scale == Bar::MAGNIFY);
     }
     #[test]
     fn values_are_clamped() {

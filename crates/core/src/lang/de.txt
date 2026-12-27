@@ -558,3 +558,7 @@ Shadow distance = Schattenabstand
 How far below the bar the shadow sits; 0 centres it = Wie weit unter der Leiste der Schatten liegt; 0 zentriert ihn
 Reset shadows = Schatten zurücksetzen
 Reset = Zurücksetzen
+Greeting = Begrüßung
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = In der Pille und im Startpanel begrüßen. Ohne sie schrumpft die ruhende Pille zu einem Punkt
+Magnify strength = Stärke der Vergrößerung
+How much the icon under the pointer grows = Wie stark das Symbol unter dem Zeiger wächst

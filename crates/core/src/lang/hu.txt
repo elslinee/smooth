@@ -558,3 +558,7 @@ Shadow distance = Árnyék távolsága
 How far below the bar the shadow sits; 0 centres it = Milyen messze van az árnyék a sáv alatt; 0 középre igazítja
 Reset shadows = Árnyékok visszaállítása
 Reset = Visszaállítás
+Greeting = Köszöntés
+Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Köszöntés a tablettában és a kezdőpanelen. Nélküle a tétlen tabletta ponttá zsugorodik
+Magnify strength = Nagyítás erőssége
+How much the icon under the pointer grows = Mennyire nő meg a mutató alatti ikon
