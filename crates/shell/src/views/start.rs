@@ -30,9 +30,7 @@ fn filter_label(f: AppFilter) -> &'static str {
     }
 }
 
-const LETTERS: [char; 27] = [
-    '#', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-];
+const LETTERS: [char; 27] = ['#', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'];
 
 /// What is pinned in Start: the user's choice, or else the taskbar's pins.
 pub fn pinned(st: &State) -> Vec<String> {
@@ -280,11 +278,8 @@ fn app_category(app: &smooth_platform::apps::App) -> AppFilter {
     AppFilter::All
 }
 fn filtered_apps(st: &State) -> Vec<&smooth_platform::apps::App> {
-    let mut v: Vec<&smooth_platform::apps::App> = listed(st)
-        .iter()
-        .filter(|a| st.start_filter == AppFilter::All || app_category(a) == st.start_filter)
-        .filter(|a| st.start_letter.is_none_or(|ch| app_letter(&a.name) == ch))
-        .collect();
+    let mut v: Vec<&smooth_platform::apps::App> =
+        listed(st).iter().filter(|a| st.start_filter == AppFilter::All || app_category(a) == st.start_filter).filter(|a| st.start_letter.is_none_or(|ch| app_letter(&a.name) == ch)).collect();
     v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     v
 }
@@ -569,11 +564,8 @@ pub fn body(ui: &mut Ui) {
             h.cut_left(10.0);
             ui.text(tr("Jump to letter"), h, 13.0, 600, c.dim);
 
-            let available: std::collections::HashSet<char> = listed(st)
-                .iter()
-                .filter(|app| st.start_filter == AppFilter::All || app_category(app) == st.start_filter)
-                .map(|app| app_letter(&app.name))
-                .collect();
+            let available: std::collections::HashSet<char> =
+                listed(st).iter().filter(|app| st.start_filter == AppFilter::All || app_category(app) == st.start_filter).map(|app| app_letter(&app.name)).collect();
             for row in LETTERS.chunks(COLS) {
                 for (&ch, r) in row.iter().zip(a.cut_top(LETTER_TILE).columns(COLS, 6.0)) {
                     let q = r.inset(3.0, 4.0);
