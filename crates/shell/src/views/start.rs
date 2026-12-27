@@ -280,7 +280,7 @@ fn app_category(app: &smooth_platform::apps::App) -> AppFilter {
 fn filtered_apps(st: &State) -> Vec<&smooth_platform::apps::App> {
     let mut v: Vec<&smooth_platform::apps::App> =
         listed(st).iter().filter(|a| st.start_filter == AppFilter::All || app_category(a) == st.start_filter).filter(|a| st.start_letter.is_none_or(|ch| app_letter(&a.name) == ch)).collect();
-    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v.sort_by_key(|a| a.name.to_lowercase());
     v
 }
 fn list_groups<'a>(apps: &[&'a smooth_platform::apps::App]) -> Vec<(char, Vec<&'a smooth_platform::apps::App>)> {
