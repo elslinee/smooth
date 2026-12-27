@@ -123,6 +123,7 @@ struct Passing {
 pub struct Services {
     pub audio: Sender<audio::Cmd>,
     pub media: Sender<media::Cmd>,
+    pub aeri: Sender<os::aeri::Cmd>,
     pub net: Sender<net::Cmd>,
     /// While something needs them.
     pub notes: Option<Sender<notify::Cmd>>,
@@ -266,6 +267,7 @@ impl App {
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
             media: media::start(link.post(Msg::Track), link.post(Msg::Players)),
+            aeri: os::aeri::start(link.post(Msg::Aeri)),
             net: net::start(link.post(Msg::Net)),
             notes: st.cfg.reads_notifications().then(|| notify::start(link.post(Msg::Notes))),
             light: power::brightness(link.post(Msg::Screens)),
@@ -921,6 +923,10 @@ impl App {
             Msg::Players(players) => {
                 st.players = players;
                 self.dirty |= topic::PLAYERS;
+            }
+            Msg::Aeri(s) => {
+                st.aeri = s;
+                self.dirty |= topic::MEDIA;
             }
             Msg::Track(t) => {
                 let new = t.as_ref().and_then(|t| t.cover.clone());

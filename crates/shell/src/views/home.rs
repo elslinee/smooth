@@ -166,9 +166,23 @@ fn media(ui: &mut Ui, r: Rect) {
     }
     a.cut_left(14.0);
     let mut top = a.cut_top(40.0);
+    let aeri = st.aeri.connected && {
+        let app = t.app.to_ascii_lowercase();
+        app.contains("aeri") || app.contains("ytm") || (!st.aeri.title.is_empty() && st.aeri.title == t.title)
+    };
     if t.sources > 1 {
         let b = top.cut_right(30.0);
         ui.icon_button(rect(b.x, b.y, 28.0, 28.0), g::CAST, tr("Another player"), Act::Media(smooth_platform::media::Cmd::Other));
+    }
+    if aeri {
+        let b = top.cut_right(30.0);
+        let heart = rect(b.x, b.y, 28.0, 28.0);
+        if st.aeri.liked {
+            ui.p.icon(g::HEART_FILL, heart, 14.0, smooth_core::color::rgb(0xff4f6d));
+            ui.spot(heart, tr("Unlike"), 8.0, Act::AeriLike);
+        } else {
+            ui.icon_button(heart, g::HEART, tr("Like"), Act::AeriLike);
+        }
     }
     let artist = if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist };
     ui.text(&t.title, rect(top.x, top.y, top.w, 21.0), 14.5, 600, c.text);
@@ -199,7 +213,7 @@ fn media(ui: &mut Ui, r: Rect) {
         ui.right(&countdown(t.duration as i64), keys.cut_right(w), 11.5, 400, c.dim);
     }
     use smooth_platform::media::Cmd;
-    transport_keys(ui, keys, t.playing, t.can_prev.then_some(Cmd::Prev), Some(Cmd::Toggle), t.can_next.then_some(Cmd::Next));
+    transport_keys(ui, keys, t.playing, (t.can_prev || aeri).then_some(Cmd::Prev), Some(Cmd::Toggle), (t.can_next || aeri).then_some(Cmd::Next));
 }
 
 pub(super) fn transport_keys(

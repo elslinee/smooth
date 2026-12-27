@@ -561,3 +561,5 @@ Greeting = Saluto
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Saluta nella pillola e nel pannello home. Senza, la pillola inattiva si riduce a un punto
 Magnify strength = Intensità dell'ingrandimento
 How much the icon under the pointer grows = Quanto cresce l'icona sotto il puntatore
+Like = Mi piace
+Unlike = Rimuovi Mi piace

@@ -562,3 +562,5 @@ Greeting = Pozdrav
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Zdravit v pilulce i na domovském panelu. Bez něj se nečinná pilulka zmenší na tečku
 Magnify strength = Síla zvětšení
 How much the icon under the pointer grows = Jak moc se zvětší ikona pod ukazatelem
+Like = Líbí se
+Unlike = Zrušit líbí se

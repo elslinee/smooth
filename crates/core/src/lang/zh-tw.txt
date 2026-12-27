@@ -564,3 +564,5 @@ Greeting = 問候語
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = 在藥丸和主面板中問候。關閉後，閒置的藥丸會縮成一個點
 Magnify strength = 放大強度
 How much the icon under the pointer grows = 指標下圖示放大的程度
+Like = 喜歡
+Unlike = 取消喜歡

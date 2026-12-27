@@ -564,3 +564,5 @@ Greeting = Karşılama
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Hapta ve ana panelde selam ver. Kapalıyken boştaki hap bir noktaya küçülür
 Magnify strength = Büyütme gücü
 How much the icon under the pointer grows = İmlecin altındaki simgenin ne kadar büyüyeceği
+Like = Beğen
+Unlike = Beğeniyi kaldır

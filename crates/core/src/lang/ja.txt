@@ -564,3 +564,5 @@ Greeting = あいさつ
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = ピルとホームパネルであいさつします。オフにすると、待機中のピルは点だけになります
 Magnify strength = 拡大の強さ
 How much the icon under the pointer grows = ポインターの下のアイコンがどれだけ大きくなるか
+Like = いいね
+Unlike = いいねを解除

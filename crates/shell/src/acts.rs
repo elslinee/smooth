@@ -147,7 +147,29 @@ impl App {
                         self.dirty |= topic::MEDIA;
                     }
                 }
-                let _ = self.to.media.send(c);
+                let aeri = self.st.aeri.connected
+                    && self.st.track.as_ref().is_some_and(|t| {
+                        let app = t.app.to_ascii_lowercase();
+                        app.contains("aeri") || app.contains("ytm") || (!self.st.aeri.title.is_empty() && self.st.aeri.title == t.title)
+                    });
+                match (c, aeri, self.st.track.as_ref()) {
+                    (media::Cmd::Prev, true, Some(t)) if !t.can_prev => {
+                        let _ = self.to.aeri.send(smooth_platform::aeri::Cmd::Prev);
+                    }
+                    (media::Cmd::Next, true, Some(t)) if !t.can_next => {
+                        let _ = self.to.aeri.send(smooth_platform::aeri::Cmd::Next);
+                    }
+                    _ => {
+                        let _ = self.to.media.send(c);
+                    }
+                }
+            }
+            Act::AeriLike => {
+                if self.st.aeri.connected {
+                    self.st.aeri.liked = !self.st.aeri.liked;
+                    self.dirty |= topic::MEDIA;
+                    let _ = self.to.aeri.send(smooth_platform::aeri::Cmd::Like);
+                }
             }
             Act::Timer(s) => self.timer(s, false),
             Act::Focus => self.timer(self.st.cfg.home.focus_minutes * 60, true),

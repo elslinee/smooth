@@ -562,3 +562,5 @@ Greeting = Begrüßung
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = In der Pille und im Startpanel begrüßen. Ohne sie schrumpft die ruhende Pille zu einem Punkt
 Magnify strength = Stärke der Vergrößerung
 How much the icon under the pointer grows = Wie stark das Symbol unter dem Zeiger wächst
+Like = Gefällt mir
+Unlike = Gefällt mir nicht mehr

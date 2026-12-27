@@ -562,3 +562,5 @@ Greeting = Köszöntés
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Köszöntés a tablettában és a kezdőpanelen. Nélküle a tétlen tabletta ponttá zsugorodik
 Magnify strength = Nagyítás erőssége
 How much the icon under the pointer grows = Mennyire nő meg a mutató alatti ikon
+Like = Tetszik
+Unlike = Nem tetszik

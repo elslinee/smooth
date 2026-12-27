@@ -561,3 +561,5 @@ Greeting = Powitanie
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Wita w pigułce i na panelu głównym. Bez niego bezczynna pigułka kurczy się do kropki
 Magnify strength = Siła powiększenia
 How much the icon under the pointer grows = Jak bardzo rośnie ikona pod wskaźnikiem
+Like = Lubię to
+Unlike = Przestań lubić

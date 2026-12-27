@@ -561,3 +561,5 @@ Greeting = Приветствие
 Say hello in the pill and the home panel. Without it the idle pill shrinks to a dot = Здороваться в капсуле и на главной панели. Без него неактивная капсула сжимается до точки
 Magnify strength = Сила увеличения
 How much the icon under the pointer grows = Насколько увеличивается значок под курсором
+Like = Нравится
+Unlike = Убрать отметку

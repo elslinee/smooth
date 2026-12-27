@@ -178,6 +178,7 @@ pub enum Act {
     ShowDesktop,
     CloseWindow(isize),
     Media(os::media::Cmd),
+    AeriLike,
     Timer(i64),
     Focus,
     TimerPause,
@@ -376,6 +377,7 @@ pub struct State {
 
     pub track: Option<os::media::Track>,
     pub players: Vec<os::media::Player>,
+    pub aeri: os::aeri::Status,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
@@ -466,6 +468,7 @@ impl State {
             wanted: Default::default(),
             track: None,
             players: vec![],
+            aeri: Default::default(),
             cover: None,
             levels: Default::default(),
             sound: Default::default(),
