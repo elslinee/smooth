@@ -654,13 +654,13 @@ impl State {
             self.wins.iter().any(|w| w.exe.eq_ignore_ascii_case(p) && w.title.to_ascii_lowercase().contains("discord"))
         })
     }
-    /// Whether a Discord call is active. When RPC is authenticated it is authoritative;
-    /// otherwise fall back to UDP voice socket / microphone detection.
+    /// Whether a Discord call is active. When RPC credentials are configured, rely strictly
+    /// on RPC's `in_call()` state; otherwise fall back to active microphone detection.
     pub fn discord_active(&self) -> bool {
-        if self.discord.authed {
+        if self.discord.authed || (!self.cfg.feeds.discord_client_id.is_empty() && !self.cfg.feeds.discord_client_secret.is_empty()) {
             self.discord.in_call()
         } else {
-            self.discord.udp_call || self.discord_mic_active()
+            self.discord_mic_active()
         }
     }
     /// App id for Discord so the pill and home card can show its icon.
