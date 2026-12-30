@@ -159,6 +159,7 @@ pub fn tile(t: Tile) -> (char, &'static str) {
         Tile::Cast => (g::CAST, tr("Cast")),
         Tile::Project => (g::SCREEN, tr("Project")),
         Tile::Accessibility => (g::ACCESS, tr("Accessibility")),
+        Tile::Transfer => (g::PHONE, tr("Phone transfer")),
     }
 }
 /// Where a right click leads: to the page Windows has for it, or else to the list of tiles.
@@ -237,6 +238,11 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
             let above = if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 };
             PAD * 2.0 + 48.0 + above + 28.0 + (st.plans.len() as f32 * 42.0).min(260.0) + 44.0
         }
+        Quick::Transfer => {
+            let rows = st.transfer.shared.len() + st.transfer.received.len();
+            let list = if rows == 0 { 0.0 } else { 24.0 + (rows as f32 * 44.0).min(180.0) };
+            (PAD * 2.0 + 48.0 + 240.0 + 44.0 + list).min(580.0)
+        }
     };
     (W, h.min(ctx.h - 24.0))
 }
@@ -276,6 +282,7 @@ pub fn draw(ui: &mut Ui, q: Quick) {
             ui.out.body = Some((a, 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)));
         }
         Quick::Power => power(ui, a),
+        Quick::Transfer => transfer(ui, a),
     }
 }
 
@@ -429,6 +436,7 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
         Tile::Cast => (None, Act::Url("ms-settings-connectabledevices:devicediscovery".into())),
         Tile::Project => (None, Act::Url(smooth_platform::util::system("DisplaySwitch.exe"))),
         Tile::Accessibility => (None, page(t)),
+        Tile::Transfer => (Some(st.transfer.active), Act::Open(What::Quick(Quick::Transfer))),
         _ => return,
     };
     small(ui, r, t, glyph, name, on, act);
@@ -823,8 +831,84 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 choice(ui, a.cut_top(42.0).inset(0.0, 2.0), &p.name, p.active, Act::Plan(p.id));
             }
         }
+        Quick::Transfer => transfer_body(ui, a),
         Quick::Main if st.mixer => sessions(ui, a),
         Quick::Main => small_tiles(ui, a),
+    }
+}
+
+fn transfer(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    let t = &st.transfer;
+    head(ui, &mut a, tr("Phone transfer"), Some((t.active, Act::TransferStop)));
+
+    let foot = a.cut_bottom(36.0);
+    let cols = foot.columns(2, 8.0);
+    ui.button(cols[0], Some(g::ADD), tr("Add files"), Kind::Primary, Act::TransferAdd);
+    ui.button(cols[1], Some(g::FOLDER), tr("Open folder"), Kind::Normal, Act::TransferOpenFolder);
+    a.cut_bottom(10.0);
+
+    if let Some(err) = &t.error {
+        ui.empty(a, g::OFFLINE, tr("Transfer unavailable"), err);
+        return;
+    }
+    if !t.active {
+        ui.empty(a, g::QR, tr("Phone transfer is off"), tr("Turn on to share files over Wi-Fi"));
+        return;
+    }
+
+    let qr_box = a.cut_top(168.0).center(160.0, 160.0);
+    if let Some(code) = smooth_core::qr::code(&t.url) {
+        super::clips::squares(ui, &code, qr_box);
+    }
+    a.cut_top(8.0);
+    ui.center(tr("Scan on the same Wi-Fi · drop files here to send"), a.cut_top(18.0), 11.5, 400, c.dim);
+    let url_rect = a.cut_top(20.0);
+    ui.p.verbatim(|| ui.center(&t.url, url_rect, 11.5, 600, c.accent));
+    a.cut_top(8.0);
+
+    let mut total = 0.0;
+    if !t.shared.is_empty() {
+        total += 24.0 + t.shared.len() as f32 * 44.0;
+    }
+    if !t.received.is_empty() {
+        total += 24.0 + t.received.len() as f32 * 44.0;
+    }
+    if total > 0.0 && a.h > 20.0 {
+        ui.out.body = Some((a, total));
+    }
+}
+
+fn transfer_body(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    let t = &st.transfer;
+    if !t.shared.is_empty() {
+        ui.text(tr("Shared to phone"), a.cut_top(24.0).inset(4.0, 0.0), 12.0, 600, c.dim);
+        for f in &t.shared {
+            let r = a.cut_top(44.0).inset(0.0, 2.0);
+            ui.card(r);
+            let mut q = r.inset(10.0, 0.0);
+            ui.p.icon(g::FILE, q.cut_left(20.0), 15.0, c.accent);
+            q.cut_left(8.0);
+            let rm = q.cut_right(28.0).center(26.0, 26.0);
+            ui.icon_button(rm, g::CLOSE, tr("Remove"), Act::TransferRemove(f.id));
+            q.cut_right(6.0);
+            ui.p.verbatim(|| ui.text(&f.name, rect(q.x, q.y + 4.0, q.w, 17.0), 12.5, 600, c.text));
+            ui.text(&bytes(f.size), rect(q.x, q.y + 21.0, q.w, 15.0), 11.0, 400, c.dim);
+        }
+    }
+    if !t.received.is_empty() {
+        ui.text(tr("Received from phone"), a.cut_top(24.0).inset(4.0, 0.0), 12.0, 600, c.dim);
+        for f in &t.received {
+            let r = a.cut_top(44.0).inset(0.0, 2.0);
+            ui.card(r);
+            let mut q = r.inset(10.0, 0.0);
+            ui.p.icon(g::DOWNLOAD, q.cut_left(20.0), 15.0, c.good);
+            q.cut_left(8.0);
+            ui.p.verbatim(|| ui.text(&f.name, rect(q.x, q.y + 4.0, q.w, 17.0), 12.5, 600, c.text));
+            ui.text(&bytes(f.size), rect(q.x, q.y + 21.0, q.w, 15.0), 11.0, 400, c.dim);
+            ui.spot(r, &f.name, 12.0, Act::Url(f.path.clone()));
+        }
     }
 }
 

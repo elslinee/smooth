@@ -279,6 +279,7 @@ pub enum Tile {
     Microphones,
     Cast,
     Project,
+    Transfer,
     Accessibility,
 }
 
@@ -302,6 +303,7 @@ impl Tile {
         Tile::Microphones,
         Tile::Cast,
         Tile::Project,
+        Tile::Transfer,
         Tile::Accessibility,
     ];
     /// The wide ones come first, and also say how things stand.

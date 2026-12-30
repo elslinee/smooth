@@ -358,6 +358,8 @@ pub struct App {
     songs: HashMap<String, Option<Vec<Song>>>,
     /// The song to ask for next.
     wish: String,
+    /// Active local-network file transfer server, only running when started by the user.
+    transfer: Option<os::transfer::Server>,
     /// Whether somebody can see the words.
     sings: bool,
     used: (String, i64),
@@ -537,6 +539,7 @@ impl App {
             mixing: false,
             songs: HashMap::new(),
             wish: String::new(),
+            transfer: None,
             sings: false,
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
@@ -1969,7 +1972,70 @@ impl App {
                 self.after(Tick::Drives, 500);
             }
             Msg::Recycled(what) => self.say(tr("Moved to the Recycle Bin"), &what),
+            Msg::TransferReceived(file) => {
+                self.say(tr("Received from phone"), &file.name);
+                self.st.transfer.received.insert(0, file);
+                self.dirty |= topic::VIEW;
+            }
+            Msg::TransferPicked(paths) => self.add_transfer_files(paths),
         }
+    }
+
+    pub fn start_transfer(&mut self) {
+        if self.transfer.is_some() {
+            return;
+        }
+        let link = self.link.clone();
+        match os::transfer::Server::start(move |ev| match ev {
+            os::transfer::Event::Received(file) => link.send(Msg::TransferReceived(file)),
+        }) {
+            Ok(srv) => {
+                self.st.transfer.url = srv.url.clone();
+                self.st.transfer.active = true;
+                self.st.transfer.error = None;
+                if !self.st.transfer.shared.is_empty() {
+                    let paths: Vec<String> = self.st.transfer.shared.iter().map(|f| f.path.clone()).collect();
+                    self.st.transfer.shared = srv.add_files(&paths);
+                }
+                self.transfer = Some(srv);
+            }
+            Err(e) => {
+                self.st.transfer.active = false;
+                self.st.transfer.url.clear();
+                self.st.transfer.error = Some(e);
+            }
+        }
+        self.dirty |= topic::VIEW;
+    }
+
+    pub fn stop_transfer(&mut self) {
+        self.transfer = None;
+        self.st.transfer.active = false;
+        self.st.transfer.url.clear();
+        self.st.transfer.error = None;
+        self.dirty |= topic::VIEW;
+    }
+
+    pub fn add_transfer_files(&mut self, paths: Vec<String>) {
+        if paths.is_empty() {
+            return;
+        }
+        if self.transfer.is_none() {
+            self.start_transfer();
+        }
+        if let Some(srv) = &self.transfer {
+            self.st.transfer.shared = srv.add_files(&paths);
+            self.dirty |= topic::VIEW;
+        }
+    }
+
+    pub fn remove_transfer_file(&mut self, id: u64) {
+        if let Some(srv) = &self.transfer {
+            self.st.transfer.shared = srv.remove_file(id);
+        } else {
+            self.st.transfer.shared.retain(|f| f.id != id);
+        }
+        self.dirty |= topic::VIEW;
     }
 
     // The desktop around.
@@ -2820,6 +2886,7 @@ impl App {
                         // The tile names the one that is connected.
                         let _ = self.to.net.send(net::Cmd::Devices);
                     }
+                    Quick::Transfer => self.start_transfer(),
                     _ => {}
                 }
             }

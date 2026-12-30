@@ -2271,7 +2271,11 @@ impl App {
             None => {}
         }
         if !files.is_empty() {
-            self.keep(StashKind::Files(files));
+            if self.panel() == Some(&What::Quick(Quick::Transfer)) {
+                self.add_transfer_files(files);
+            } else {
+                self.keep(StashKind::Files(files));
+            }
         } else if !pictures.is_empty() {
             crate::jobs::bring(&self.link, pictures, text);
         } else if let Some(t) = text.filter(|t| !t.trim().is_empty()) {

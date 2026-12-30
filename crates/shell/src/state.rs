@@ -70,6 +70,7 @@ pub enum Quick {
     Vpn,
     Sound,
     Power,
+    Transfer,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -397,6 +398,10 @@ pub enum Act {
     LookForUpdate,
     Update,
     ColorPicker,
+    TransferAdd,
+    TransferRemove(u64),
+    TransferStop,
+    TransferOpenFolder,
     Quit,
     RestartExplorer,
 }
@@ -793,6 +798,16 @@ pub struct State {
     pub installed: bool,
     /// How far the settings were moved from the middle of the screen.
     pub settings_at: (f32, f32),
+    pub transfer: TransferState,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TransferState {
+    pub active: bool,
+    pub url: String,
+    pub shared: Vec<smooth_core::transfer::SharedFile>,
+    pub received: Vec<smooth_core::transfer::ReceivedFile>,
+    pub error: Option<String>,
 }
 
 /// A screen, as the settings list it.
@@ -972,6 +987,7 @@ impl State {
             autostart: false,
             installed: false,
             settings_at: (0.0, 0.0),
+            transfer: TransferState::default(),
         }
     }
     /// Whether things move, or are where they belong at once.

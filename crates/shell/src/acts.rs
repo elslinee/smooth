@@ -770,6 +770,26 @@ impl App {
                     util::run(&util::explorer(), "", false);
                 }
             }),
+            Act::TransferAdd => {
+                jobs::choose_transfer_files(&self.link);
+            }
+            Act::TransferRemove(id) => self.remove_transfer_file(id),
+            Act::TransferStop => {
+                if self.st.transfer.active {
+                    self.stop_transfer();
+                } else {
+                    self.start_transfer();
+                }
+            }
+            Act::TransferOpenFolder => {
+                let dir = smooth_platform::transfer::download_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                let path = dir.to_string_lossy().into_owned();
+                let tools = self.st.cfg.tools.clone();
+                util::thread("open-transfer", move || {
+                    launch(&tools, &path);
+                });
+            }
         }
         if done {
             self.leave_menu();

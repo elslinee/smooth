@@ -139,6 +139,8 @@ pub enum Msg {
     Loaded(Option<Box<Config>>),
     /// Colour under the pointer while picking; `true` when it was clicked.
     Picked(Option<(Color, i32, i32, bool)>),
+    TransferReceived(smooth_core::transfer::ReceivedFile),
+    TransferPicked(Vec<String>),
 }
 
 /// A way back to the interface's thread, which it wakes up.
@@ -824,6 +826,17 @@ pub fn choose_tool(link: &Link, t: Tool) {
     thread("tool", move || {
         if let Some(p) = crate::pick::program() {
             link.send(Msg::ChosenTool(t, p));
+        }
+    });
+}
+
+/// Let the user pick one or more files to share over the local network.
+pub fn choose_transfer_files(link: &Link) {
+    let link = link.clone();
+    thread("transfer-pick", move || {
+        let files = crate::pick::files();
+        if !files.is_empty() {
+            link.send(Msg::TransferPicked(files));
         }
     });
 }

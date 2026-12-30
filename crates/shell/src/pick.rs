@@ -39,6 +39,36 @@ pub fn settings(save: bool) -> Option<String> {
     let (kind, suggest) = if save { (&FileSaveDialog, w!("Smooth.toml")) } else { (&FileOpenDialog, PCWSTR::null()) };
     ask(kind, tr("Settings"), w!("*.toml"), suggest)
 }
+/// Pick one or more files of any type (for LAN transfer).
+pub fn files() -> Vec<String> {
+    unsafe {
+        CoUninitialize();
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let Ok(d): Result<IFileOpenDialog> = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL) else { return vec![] };
+        if let Ok(opts) = d.GetOptions() {
+            let _ = d.SetOptions(opts | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST);
+        }
+        let name = HSTRING::from(tr("All files"));
+        let _ = d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: w!("*.*") }]);
+        if d.Show(None).is_err() {
+            return vec![];
+        }
+        let Ok(results) = d.GetResults() else { return vec![] };
+        let count = results.GetCount().unwrap_or(0);
+        let mut out = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            if let Ok(item) = results.GetItemAt(i) {
+                if let Ok(p) = item.GetDisplayName(SIGDN_FILESYSPATH) {
+                    let s = smooth_platform::util::take(p);
+                    if !s.is_empty() {
+                        out.push(s);
+                    }
+                }
+            }
+        }
+        out
+    }
+}
 
 /// Where the pointer is while a colour is being picked: x above, y below.
 static AT: AtomicI64 = AtomicI64::new(0);
